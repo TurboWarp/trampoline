@@ -154,3 +154,30 @@ test('translate', async () => {
   assert.strictEqual(data.body.result, 'test');
   assert.strictEqual(await cacheLookups('translate'), 1);
 });
+
+test('tts', async () => {
+  const res = await request.get('/tts/synth?locale=en-US&gender=female&text=hello')
+    .buffer(true)
+    .parse((res, callback) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => callback(null, Buffer.concat(chunks)));
+    })
+    .expect('Content-Type', 'audio/mpeg')
+    .expect(200);
+  assert.ok(Buffer.isBuffer(res.body));
+  assert.ok(res.body.length > 1000);
+  assert.strictEqual(res.body.subarray(0, 3).toString(), 'ID3');
+  assert.strictEqual(await cacheLookups('tts'), 1);
+
+  await request.get('/tts/synth?locale=xx-XX&gender=female&text=hello')
+    .expect('Content-Type', /json/)
+    .expect(400);
+  await request.get('/tts/synth?locale=en-US&gender=other&text=hello')
+    .expect('Content-Type', /json/)
+    .expect(400);
+  await request.get('/tts/synth?locale=en-US&gender=female')
+    .expect('Content-Type', /json/)
+    .expect(400);
+  assert.strictEqual(await cacheLookups('tts'), 1);
+});
